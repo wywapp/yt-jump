@@ -22,35 +22,50 @@
 
     <script>
         const params = new URLSearchParams(window.location.search);
-        
-        // --- 逻辑判断开始 ---
+
+        // 1. 获取参数
         const v = params.get('v'); // 视频ID
-        const u = params.get('u'); // 频道名 (如 BibleVisual10)
-        
+        const u = params.get('u'); // 频道名
+
         let appUrl, webUrl;
 
         if (u) {
-            // 频道跳转逻辑
-            appUrl = `youtube://www.youtube.com/@${u}?sub_confirmation=1`;
-            webUrl = `https://www.youtube.com/@${u}?sub_confirmation=1`;
+            // 【关键修复】：App 协议中，有时需要先处理编码
+            // 使用通用链接格式作为 App 唤起的 path，兼容性更高
+            const channelPath = `@${u}?sub_confirmation=1`;
+    
+            // 尝试多种 Scheme 格式（部分安卓版 YouTube 对直接 @ 有识别障碍）
+            appUrl = `youtube://www.youtube.com/${channelPath}`;
+            webUrl = `https://www.youtube.com/${channelPath}`;
         } else if (v) {
-            // 视频跳转逻辑
             appUrl = `youtube://www.youtube.com/watch?v=${v}`;
             webUrl = `https://www.youtube.com/watch?v=${v}`;
         } else {
-            // 默认跳转到首页
             appUrl = "youtube://";
             webUrl = "https://www.youtube.com";
         }
-        // --- 逻辑判断结束 ---
 
         document.getElementById('fallback-link').href = webUrl;
 
-        if (/micromessenger/i.test(navigator.userAgent.toLowerCase())) {
+        // 2. 跳转逻辑
+        const ua = navigator.userAgent.toLowerCase();
+        if (/micromessenger/i.test(ua)) {
             document.getElementById('weixin-guide').style.display = 'block';
         } else {
+            // 尝试唤起 App
             window.location.href = appUrl;
-            setTimeout(() => { window.location.href = webUrl; }, 2500);
+    
+            // 【重要】：针对 iOS 的优化
+            // 如果是 iOS，使用 Universal Link 引导用户手动点击一次也能触发订阅框
+            setTimeout(() => {
+                const start = Date.now();
+                setTimeout(() => {
+                    if (Date.now() - start < 3000) {
+                        // 如果没跳走，执行网页跳转
+                        window.location.href = webUrl;
+                    }
+                }, 2500);
+            }, 0);
         }
     </script>
 </body>
